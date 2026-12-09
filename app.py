@@ -174,3 +174,26 @@ if st.session_state.get("calc"):
     for s in shensha(ec) or ["(此簡化表中沒有命中項目)"]:
         st.markdown("- " + s)
     st.write(f"{yun.getStartYear()} 年起運,{'順行' if yun.isForward() else '逆行'}")
+    dg = ec.getDayGan()
+    ss = lambda gz: LunarUtil.SHI_SHEN.get(dg + gz[0], "")
+
+    st.subheader("大運總表")
+    st.table({
+        "年份": [f"{d.getStartYear()}-{d.getEndYear()}" for d in dayuns],
+        "年齡": [f"{d.getStartAge()}-{d.getEndAge()}" for d in dayuns],
+        "干支": [d.getGanZhi() for d in dayuns],
+        "十神(天干)": [ss(d.getGanZhi()) for d in dayuns],
+    })
+
+    st.subheader("流年總表")
+    this_year = datetime.date.today().year
+    for d in dayuns:
+        lns = d.getLiuNian()
+        label = f"{d.getGanZhi()}運　{d.getStartYear()}-{d.getEndYear()}({d.getStartAge()}-{d.getEndAge()}歲)"
+        with st.expander(label, expanded=(d.getStartYear() <= this_year <= d.getEndYear())):
+            st.table({
+                "年份": [f"{ln.getYear()}{' ◀ 今年' if ln.getYear() == this_year else ''}" for ln in lns],
+                "年齡": [ln.getAge() for ln in lns],
+                "干支": [ln.getGanZhi() for ln in lns],
+                "十神(天干)": [ss(ln.getGanZhi()) for ln in lns],
+            })
