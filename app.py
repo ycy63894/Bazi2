@@ -41,12 +41,10 @@ def relation(g, z):
     if KE[s] == b: return "↓剋"
     return "↑剋"
 
-def card(label, gz):
-    if not gz:
-        return ""
+def card(label, gz, cls=""):
     g, z = gz[0], gz[1]
     cg, cz = COLOR[LunarUtil.WU_XING_GAN[g]], COLOR[LunarUtil.WU_XING_ZHI[z]]
-    return (f'<div class="c"><div class="l">{label}</div>'
+    return (f'<div class="c {cls}"><div class="l">{label}</div>'
             f'<div class="g" style="color:{cg}">{g}</div>'
             f'<div class="r">{relation(g, z)}</div>'
             f'<div class="g" style="color:{cz}">{z}</div></div>')
@@ -76,14 +74,16 @@ def pillars_text(dt):
 
 st.set_page_config(page_title="八字排盤", page_icon="🔮", layout="centered")
 st.markdown("""<style>
-div[data-testid="stHorizontalBlock"]{flex-wrap:nowrap !important;gap:4px !important}
-div[data-testid="stColumn"]{min-width:0 !important}
-div[data-testid="stColumn"] button{padding:2px 0 !important;min-height:36px;font-size:14px}
-.row{display:flex;gap:6px;overflow-x:auto;padding:6px 0}
-.c{min-width:56px;flex:1;background:#1c1c1c;border:1px solid #333;border-radius:14px;text-align:center;padding:8px 2px}
-.sep{border-left:2px dashed #888;margin:0 2px}
-.l{color:#bbb;font-size:13px}.g{font-size:34px;font-weight:700;line-height:1.3}
-.r{color:#ddd;font-size:13px;margin:2px 0}
+div[data-testid="stHorizontalBlock"]{flex-wrap:nowrap !important;gap:6px !important}
+div[data-testid="stColumn"]{min-width:0 !important;flex:1 1 0 !important}
+div[data-testid="stColumn"] button{padding:2px 0 !important;min-height:34px;font-size:12px;margin-bottom:2px}
+div[data-testid="stColumn"] button p{font-size:12px;white-space:nowrap}
+.row{display:flex;gap:6px;padding:6px 0}
+.c{flex:1 1 0;min-width:0;background:#1c1c1c;border:1px solid #333;border-radius:14px;text-align:center;padding:8px 0}
+.c.first{border-left:2px dashed #999}
+.l{color:#bbb;font-size:clamp(10px,2.6vw,14px)}
+.g{font-size:clamp(20px,6vw,36px);font-weight:700;line-height:1.3}
+.r{color:#ddd;font-size:clamp(10px,2.6vw,13px);margin:2px 0}
 .info{background:#1c1c1c;border:1px solid #333;border-radius:10px;padding:8px 12px;font-size:14px;line-height:1.8;margin:6px 0}
 </style>""", unsafe_allow_html=True)
 st.title("🔮 八字排盤")
@@ -137,14 +137,6 @@ if st.session_state.get("calc"):
         st.session_state.cursor = now_dt()
         st.session_state.hoff = 0
 
-    ctrls = [("時", "bh"), ("大運", "dy"), ("流年", "ly"), ("流月", "lm"), ("流日", "ld"), ("流時", "lh")]
-    for sign, n in [("−", -1), ("＋", 1)]:
-        cols = st.columns(len(ctrls))
-        for col, (name, kind) in zip(cols, ctrls):
-            col.button(f"{name}{sign}", key=f"{kind}{sign}", on_click=move, args=(kind, n),
-                       use_container_width=True)
-    st.button("回到現在", on_click=reset, use_container_width=True)
-
     now = now_dt()
     cur = st.session_state.cursor
     cur_ec = to_solar(cur).getLunar().getEightChar()
@@ -155,6 +147,15 @@ if st.session_state.get("calc"):
         f'<b>調整後</b> {cur:%Y-%m-%d %H:%M}　{pillars_text(cur)}　'
         f'大運 {dy.getGanZhi()}({dy.getStartYear()}-{dy.getEndYear()})</div>',
         unsafe_allow_html=True)
+    st.button("回到現在", on_click=reset, use_container_width=True)
+
+    slots = [("時", "bh"), None, None, None,
+             ("大運", "dy"), ("流年", "ly"), ("流月", "lm"), ("流日", "ld"), ("流時", "lh")]
+    for col, slot in zip(st.columns(9), slots):
+        if slot:
+            name, kind = slot
+            col.button(f"{name}−", key=f"{kind}-", on_click=move, args=(kind, -1), use_container_width=True)
+            col.button(f"{name}＋", key=f"{kind}+", on_click=move, args=(kind, 1), use_container_width=True)
 
     gi, zi = GAN.index(ec.getTimeGan()), ZHI.index(ec.getTimeZhi())
     off = st.session_state.hoff
@@ -162,8 +163,7 @@ if st.session_state.get("calc"):
 
     html = '<div class="row">'
     html += card("時", hour_gz) + card("日", ec.getDay()) + card("月", ec.getMonth()) + card("年", ec.getYear())
-    html += '<div class="sep"></div>'
-    html += card("大運", dy.getGanZhi()) + card("流年", cur_ec.getYear()) + card("流月", cur_ec.getMonth())
+    html += card("大運", dy.getGanZhi(), "first") + card("流年", cur_ec.getYear()) + card("流月", cur_ec.getMonth())
     html += card("流日", cur_ec.getDay()) + card("流時", cur_ec.getTime()) + '</div>'
     st.markdown(html, unsafe_allow_html=True)
 
