@@ -1,8 +1,13 @@
 import datetime
-import pandas as pd
 import streamlit as st
 from lunar_python import Solar
 from lunar_python.util import LunarUtil
+
+GAN = "甲乙丙丁戊己庚辛壬癸"
+ZHI = "子丑寅卯辰巳午未申酉戌亥"
+COLOR = {"木": "#4caf50", "火": "#ef5350", "土": "#e0a040", "金": "#e8c630", "水": "#4a90e2"}
+SHENG = {"木": "火", "火": "土", "土": "金", "金": "水", "水": "木"}
+KE = {"木": "土", "土": "水", "水": "火", "火": "金", "金": "木"}
 
 GROUP = {"申":"申子辰","子":"申子辰","辰":"申子辰","寅":"寅午戌","午":"寅午戌","戌":"寅午戌",
          "巳":"巳酉丑","酉":"巳酉丑","丑":"巳酉丑","亥":"亥卯未","卯":"亥卯未","未":"亥卯未"}
@@ -28,14 +33,51 @@ def shensha(ec):
         scan("天乙貴人", TIANYI[base]); scan("文昌", WENCHANG[base])
     return list(dict.fromkeys(res))
 
-def col(gz, day_gan):
+def relation(g, z):
+    s, b = LunarUtil.WU_XING_GAN[g], LunarUtil.WU_XING_ZHI[z]
+    if s == b: return "="
+    if SHENG[s] == b: return "↓生"
+    if SHENG[b] == s: return "↑生"
+    if KE[s] == b: return "↓剋"
+    return "↑剋"
+
+def card(label, gz):
     if not gz:
-        return ["", "", "", "", ""]
+        return ""
     g, z = gz[0], gz[1]
-    return [g, z, LunarUtil.WU_XING_GAN[g] + LunarUtil.WU_XING_ZHI[z],
-            LunarUtil.NAYIN.get(gz, ""), LunarUtil.SHI_SHEN.get(day_gan + g, "")]
+    cg, cz = COLOR[LunarUtil.WU_XING_GAN[g]], COLOR[LunarUtil.WU_XING_ZHI[z]]
+    return (f'<div class="c"><div class="l">{label}</div>'
+            f'<div class="g" style="color:{cg}">{g}</div>'
+            f'<div class="r">{relation(g, z)}</div>'
+            f'<div class="g" style="color:{cz}">{z}</div></div>')
+
+def to_dt(s):
+    return datetime.datetime(s.getYear(), s.getMonth(), s.getDay(), s.getHour(), s.getMinute(), 0)
+
+def to_solar(dt):
+    return Solar.fromYmdHms(dt.year, dt.month, dt.day, dt.hour, dt.minute, 0)
+
+def shift_year(dt, n):
+    y = dt.year + n
+    try:
+        return dt.replace(year=y)
+    except ValueError:
+        return dt.replace(year=y, day=28)
+
+def shift_month(dt, n):
+    cur = to_solar(dt)
+    jie = cur.getLunar().getNextJie(True) if n > 0 else cur.getLunar().getPrevJie(True)
+    base = to_dt(jie.getSolar())
+    return base + datetime.timedelta(days=1) if n > 0 else base - datetime.timedelta(days=1)
 
 st.set_page_config(page_title="八字排盤", page_icon="🔮", layout="centered")
+st.markdown("""<style>
+.row{display:flex;gap:6px;overflow-x:auto;padding:6px 0}
+.c{min-width:56px;flex:1;background:#1c1c1c;border:1px solid #333;border-radius:14px;text-align:center;padding:8px 2px}
+.sep{border-left:2px dashed #888;margin:0 2px}
+.l{color:#bbb;font-size:13px}.g{font-size:34px;font-weight:700;line-height:1.3}
+.r{color:#ddd;font-size:13px;margin:2px 0}
+</style>""", unsafe_allow_html=True)
 st.title("🔮 八字排盤")
 
 c1, c2 = st.columns(2)
@@ -47,7 +89,8 @@ late_zi = st.checkbox("晚子時(23點後)日柱算翌日", value=False)
 
 if st.button("排八字", type="primary", use_container_width=True):
     st.session_state.calc = True
-    st.session_state.pop("ln_year", None)
+    st.session_state.cursor = datetime.datetime.now().replace(second=0, microsecond=0)
+    st.session_state.hoff = 0
 
 if st.session_state.get("calc"):
     solar = Solar.fromYmdHms(date.year, date.month, date.day, time.hour, time.minute, 0)
@@ -56,13 +99,10 @@ if st.session_state.get("calc"):
     ec.setSect(1 if late_zi else 2)
     yun = ec.getYun(1 if gender == "男" else 0)
     dayuns = [d for d in yun.getDaYun() if d.getIndex() > 0]
-    lns = [ln for d in dayuns for ln in d.getLiuNian()]
-    years = [ln.getYear() for ln in lns]
 
-    if "ln_year" not in st.session_state:
-        now = datetime.date.today().year
-        st.session_state.ln_year = min(max(now, years[0]), years[-1])
-    y = st.session_state.ln_year
+    cur = st.session_state.cursor
+    cur_ec = to_solar(cur).getLunar().getEightChar()
+    cy = cur.year
 
     def find_dayun(year):
         for i, d in enumerate(dayuns):
@@ -70,41 +110,47 @@ if st.session_state.get("calc"):
                 return i
         return 0 if year < dayuns[0].getStartYear() else len(dayuns) - 1
 
-    def step_ln(n):
-        st.session_state.ln_year = min(max(st.session_state.ln_year + n, years[0]), years[-1])
+    def move(kind, n):
+        c = st.session_state.cursor
+        if kind == "dy":
+            i = min(max(find_dayun(c.year) + n, 0), len(dayuns) - 1)
+            st.session_state.cursor = c.replace(year=dayuns[i].getStartYear(), day=min(c.day, 28))
+        elif kind == "ly":
+            st.session_state.cursor = shift_year(c, n)
+        elif kind == "lm":
+            st.session_state.cursor = shift_month(c, n)
+        elif kind == "ld":
+            st.session_state.cursor = c + datetime.timedelta(days=n)
+        elif kind == "lh":
+            st.session_state.cursor = c + datetime.timedelta(hours=2 * n)
+        elif kind == "bh":
+            st.session_state.hoff += n
 
-    def step_dy(n):
-        i = min(max(find_dayun(st.session_state.ln_year) + n, 0), len(dayuns) - 1)
-        st.session_state.ln_year = dayuns[i].getStartYear()
-
-    di = find_dayun(y)
+    di = find_dayun(cy)
     dy = dayuns[di]
-    ln = lns[years.index(y)]
 
-    st.caption(f"公曆 {solar.toYmdHms()}　農曆 {lunar.toString()}")
+    gi, zi = GAN.index(ec.getTimeGan()), ZHI.index(ec.getTimeZhi())
+    off = st.session_state.hoff
+    hour_gz = GAN[(gi + off) % 10] + ZHI[(zi + off) % 12]
 
-    b1, b2, b3, b4, b5, b6 = st.columns(6)
-    b1.button("大運 ◀", on_click=step_dy, args=(-1,), use_container_width=True)
-    b2.button("大運 ▶", on_click=step_dy, args=(1,), use_container_width=True)
-    b3.button("流年 ◀", on_click=step_ln, args=(-1,), use_container_width=True)
-    b4.button("流年 ▶", on_click=step_ln, args=(1,), use_container_width=True)
-    b5.button("流年 -10", on_click=step_ln, args=(-10,), use_container_width=True)
-    b6.button("流年 +10", on_click=step_ln, args=(10,), use_container_width=True)
+    html = '<div class="row">'
+    html += card("時", hour_gz) + card("日", ec.getDay()) + card("月", ec.getMonth()) + card("年", ec.getYear())
+    html += '<div class="sep"></div>'
+    html += card("大運", dy.getGanZhi()) + card("流年", cur_ec.getYear()) + card("流月", cur_ec.getMonth())
+    html += card("流日", cur_ec.getDay()) + card("流時", cur_ec.getTime()) + '</div>'
+    st.markdown(html, unsafe_allow_html=True)
 
-    dg = ec.getDayGan()
-    cols = {
-        f"大運 {dy.getStartYear()}-{dy.getEndYear()}": col(dy.getGanZhi(), dg),
-        f"流年 {y}": col(ln.getGanZhi(), dg),
-        "年柱": col(ec.getYear(), dg),
-        "月柱": col(ec.getMonth(), dg),
-        "日柱": col(ec.getDay(), dg),
-        "時柱": col(ec.getTime(), dg),
-    }
-    cols["日柱"][4] = "日主"
-    df = pd.DataFrame(cols, index=["天干", "地支", "五行", "納音", "十神(天干)"])
-    st.subheader("四柱")
-    st.table(df)
-    st.caption(f"大運 {dy.getStartAge()}-{dy.getEndAge()} 歲;流年 {y} 年 {ln.getAge()} 歲")
+    st.caption(f"公曆 {solar.toYmdHms()}　農曆 {lunar.toString()}　"
+               f"大運 {dy.getStartYear()}-{dy.getEndYear()}({dy.getStartAge()}-{dy.getEndAge()}歲)　"
+               f"流動時間 {cur:%Y-%m-%d %H:%M}")
+
+    st.write("調整(◀ 減 ▶ 加)")
+    for name, kind in [("時(出生時辰)", "bh"), ("大運", "dy"), ("流年", "ly"),
+                       ("流月", "lm"), ("流日", "ld"), ("流時", "lh")]:
+        a, b, c = st.columns([2, 1, 1])
+        a.write(name)
+        b.button("◀", key=f"{kind}-", on_click=move, args=(kind, -1), use_container_width=True)
+        c.button("▶", key=f"{kind}+", on_click=move, args=(kind, 1), use_container_width=True)
 
     st.subheader("神煞")
     for s in shensha(ec) or ["(此簡化表中沒有命中項目)"]:
