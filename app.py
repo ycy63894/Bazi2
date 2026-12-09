@@ -174,7 +174,7 @@ if st.session_state.get("calc"):
     for s in shensha(ec) or ["(此簡化表中沒有命中項目)"]:
         st.markdown("- " + s)
     st.write(f"{yun.getStartYear()} 年起運,{'順行' if yun.isForward() else '逆行'}")
-       dg = ec.getDayGan()
+    dg = ec.getDayGan()
 
     def vtable(items):
         th = "".join(f'<th>{h}</th>' for h, _ in items)
