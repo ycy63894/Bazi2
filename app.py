@@ -1,6 +1,7 @@
 import datetime
+import pandas as pd
 import streamlit as st
-from lunar_python import Solar
+from lunar_python import Solar, LunarUtil
 
 GROUP = {"申":"申子辰","子":"申子辰","辰":"申子辰","寅":"寅午戌","午":"寅午戌","戌":"寅午戌",
          "巳":"巳酉丑","酉":"巳酉丑","丑":"巳酉丑","亥":"亥卯未","卯":"亥卯未","未":"亥卯未"}
@@ -26,6 +27,13 @@ def shensha(ec):
         scan("天乙貴人", TIANYI[base]); scan("文昌", WENCHANG[base])
     return list(dict.fromkeys(res))
 
+def col(gz, day_gan):
+    if not gz:
+        return ["", "", "", "", ""]
+    g, z = gz[0], gz[1]
+    return [g, z, LunarUtil.WU_XING_GAN[g] + LunarUtil.WU_XING_ZHI[z],
+            LunarUtil.NAYIN.get(gz, ""), LunarUtil.SHI_SHEN.get(day_gan + g, "")]
+
 st.set_page_config(page_title="八字排盤", page_icon="🔮", layout="centered")
 st.title("🔮 八字排盤")
 
@@ -37,40 +45,67 @@ gender = st.radio("性別", ["男", "女"], horizontal=True)
 late_zi = st.checkbox("晚子時(23點後)日柱算翌日", value=False)
 
 if st.button("排八字", type="primary", use_container_width=True):
+    st.session_state.calc = True
+    st.session_state.pop("ln_year", None)
+
+if st.session_state.get("calc"):
     solar = Solar.fromYmdHms(date.year, date.month, date.day, time.hour, time.minute, 0)
     lunar = solar.getLunar()
     ec = lunar.getEightChar()
     ec.setSect(1 if late_zi else 2)
+    yun = ec.getYun(1 if gender == "男" else 0)
+    dayuns = [d for d in yun.getDaYun() if d.getIndex() > 0]
+    lns = [ln for d in dayuns for ln in d.getLiuNian()]
+    years = [ln.getYear() for ln in lns]
+
+    if "ln_year" not in st.session_state:
+        now = datetime.date.today().year
+        st.session_state.ln_year = min(max(now, years[0]), years[-1])
+    y = st.session_state.ln_year
+
+    def find_dayun(year):
+        for i, d in enumerate(dayuns):
+            if d.getStartYear() <= year <= d.getEndYear():
+                return i
+        return 0 if year < dayuns[0].getStartYear() else len(dayuns) - 1
+
+    def step_ln(n):
+        st.session_state.ln_year = min(max(st.session_state.ln_year + n, years[0]), years[-1])
+
+    def step_dy(n):
+        i = min(max(find_dayun(st.session_state.ln_year) + n, 0), len(dayuns) - 1)
+        st.session_state.ln_year = dayuns[i].getStartYear()
+
+    di = find_dayun(y)
+    dy = dayuns[di]
+    ln = lns[years.index(y)]
+
     st.caption(f"公曆 {solar.toYmdHms()}　農曆 {lunar.toString()}")
 
+    b1, b2, b3, b4, b5, b6 = st.columns(6)
+    b1.button("大運 ◀", on_click=step_dy, args=(-1,), use_container_width=True)
+    b2.button("大運 ▶", on_click=step_dy, args=(1,), use_container_width=True)
+    b3.button("流年 ◀", on_click=step_ln, args=(-1,), use_container_width=True)
+    b4.button("流年 ▶", on_click=step_ln, args=(1,), use_container_width=True)
+    b5.button("流年 -10", on_click=step_ln, args=(-10,), use_container_width=True)
+    b6.button("流年 +10", on_click=step_ln, args=(10,), use_container_width=True)
+
+    dg = ec.getDayGan()
+    cols = {
+        f"大運 {dy.getStartYear()}-{dy.getEndYear()}": col(dy.getGanZhi(), dg),
+        f"流年 {y}": col(ln.getGanZhi(), dg),
+        "年柱": col(ec.getYear(), dg),
+        "月柱": col(ec.getMonth(), dg),
+        "日柱": col(ec.getDay(), dg),
+        "時柱": col(ec.getTime(), dg),
+    }
+    cols["日柱"][4] = "日主"
+    df = pd.DataFrame(cols, index=["天干", "地支", "五行", "納音", "十神(天干)"])
     st.subheader("四柱")
-    st.table({
-        "": ["天干", "地支", "五行", "納音", "十神(天干)"],
-        "年柱": [ec.getYearGan(), ec.getYearZhi(), ec.getYearWuXing(), ec.getYearNaYin(), ec.getYearShiShenGan()],
-        "月柱": [ec.getMonthGan(), ec.getMonthZhi(), ec.getMonthWuXing(), ec.getMonthNaYin(), ec.getMonthShiShenGan()],
-        "日柱": [ec.getDayGan(), ec.getDayZhi(), ec.getDayWuXing(), ec.getDayNaYin(), "日主"],
-        "時柱": [ec.getTimeGan(), ec.getTimeZhi(), ec.getTimeWuXing(), ec.getTimeNaYin(), ec.getTimeShiShenGan()],
-    })
+    st.table(df)
+    st.caption(f"大運 {dy.getStartAge()}-{dy.getEndAge()} 歲;流年 {y} 年 {ln.getAge()} 歲")
 
     st.subheader("神煞")
     for s in shensha(ec) or ["(此簡化表中沒有命中項目)"]:
         st.markdown("- " + s)
-
-    yun = ec.getYun(1 if gender == "男" else 0)
-    st.subheader("大運")
     st.write(f"{yun.getStartYear()} 年起運,{'順行' if yun.isForward() else '逆行'}")
-    dayuns = [d for d in yun.getDaYun() if d.getIndex() > 0]
-    st.table({
-        "年份": [f"{d.getStartYear()}-{d.getEndYear()}" for d in dayuns],
-        "年齡": [f"{d.getStartAge()}-{d.getEndAge()}" for d in dayuns],
-        "干支": [d.getGanZhi() for d in dayuns],
-    })
-
-    st.subheader("流年(今年起10年)")
-    now = datetime.date.today().year
-    lns = [ln for d in yun.getDaYun() for ln in d.getLiuNian() if now <= ln.getYear() < now + 10]
-    st.table({
-        "年份": [ln.getYear() for ln in lns],
-        "年齡": [ln.getAge() for ln in lns],
-        "干支": [ln.getGanZhi() for ln in lns],
-    })
