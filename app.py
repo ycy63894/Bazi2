@@ -1,7 +1,8 @@
 import datetime
 import pandas as pd
 import streamlit as st
-from lunar_python import Solar, LunarUtil
+from lunar_python import Solar
+from lunar_python.util import LunarUtil
 
 GROUP = {"申":"申子辰","子":"申子辰","辰":"申子辰","寅":"寅午戌","午":"寅午戌","戌":"寅午戌",
          "巳":"巳酉丑","酉":"巳酉丑","丑":"巳酉丑","亥":"亥卯未","卯":"亥卯未","未":"亥卯未"}
