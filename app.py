@@ -18,20 +18,24 @@ TIANYI = {"甲":"丑未","戊":"丑未","庚":"丑未","乙":"子申","己":"子
           "丙":"亥酉","丁":"亥酉","辛":"寅午","壬":"卯巳","癸":"卯巳"}
 WENCHANG = {"甲":"巳","乙":"午","丙":"申","丁":"酉","戊":"申","己":"酉","庚":"亥","辛":"子","壬":"寅","癸":"卯"}
 
+
 def shensha(ec):
     names = ["年柱", "月柱", "日柱", "時柱"]
     zhis = [ec.getYearZhi(), ec.getMonthZhi(), ec.getDayZhi(), ec.getTimeZhi()]
     res = []
+
     def scan(title, targets):
         hit = [f"{names[i]}({z})" for i, z in enumerate(zhis) if z in targets]
         if hit:
             res.append(f"**{title}**:{'、'.join(hit)}")
+
     for base in dict.fromkeys([ec.getYearZhi(), ec.getDayZhi()]):
         g = GROUP[base]
         scan("桃花", TAOHUA[g]); scan("驛馬", YIMA[g]); scan("華蓋", HUAGAI[g])
     for base in dict.fromkeys([ec.getYearGan(), ec.getDayGan()]):
         scan("天乙貴人", TIANYI[base]); scan("文昌", WENCHANG[base])
     return list(dict.fromkeys(res))
+
 
 def relation(g, z):
     s, b = LunarUtil.WU_XING_GAN[g], LunarUtil.WU_XING_ZHI[z]
@@ -41,6 +45,7 @@ def relation(g, z):
     if KE[s] == b: return "↓剋"
     return "↑剋"
 
+
 def card(label, gz, cls=""):
     g, z = gz[0], gz[1]
     cg, cz = COLOR[LunarUtil.WU_XING_GAN[g]], COLOR[LunarUtil.WU_XING_ZHI[z]]
@@ -49,11 +54,14 @@ def card(label, gz, cls=""):
             f'<div class="r">{relation(g, z)}</div>'
             f'<div class="g" style="color:{cz}">{z}</div></div>')
 
+
 def to_dt(s):
     return datetime.datetime(s.getYear(), s.getMonth(), s.getDay(), s.getHour(), s.getMinute(), 0)
 
+
 def to_solar(dt):
     return Solar.fromYmdHms(dt.year, dt.month, dt.day, dt.hour, dt.minute, 0)
+
 
 def shift_year(dt, n):
     y = dt.year + n
@@ -62,46 +70,58 @@ def shift_year(dt, n):
     except ValueError:
         return dt.replace(year=y, day=28)
 
+
 def shift_month(dt, n):
     cur = to_solar(dt)
     jie = cur.getLunar().getNextJie(True) if n > 0 else cur.getLunar().getPrevJie(True)
     base = to_dt(jie.getSolar())
     return base + datetime.timedelta(days=1) if n > 0 else base - datetime.timedelta(days=1)
 
+
 def pillars_text(dt):
     e = to_solar(dt).getLunar().getEightChar()
     return f"{e.getYear()}年 {e.getMonth()}月 {e.getDay()}日 {e.getTime()}時"
 
-st.set_page_config(page_title="八字排盤", page_icon="🔮", layout="centered")
-st.markdown("""<style>
-div[data-testid="stHorizontalBlock"]{flex-wrap:nowrap !important;gap:6px !important}
-div[data-testid="stColumn"]{min-width:0 !important;flex:1 1 0 !important}
-div[data-testid="stColumn"] button{padding:2px 0 !important;min-height:34px;font-size:12px;margin-bottom:2px}
-div[data-testid="stColumn"] button p{font-size:12px;white-space:nowrap}
-.row{display:flex;gap:6px;padding:6px 0}
-.c{flex:1 1 0;min-width:0;background:#1c1c1c;border:1px solid #333;border-radius:14px;text-align:center;padding:8px 0}
-.c.first{border-left:2px dashed #999}
-.l{color:#bbb;font-size:clamp(10px,2.6vw,14px)}
-.g{font-size:clamp(20px,6vw,36px);font-weight:700;line-height:1.3}
-.r{color:#ddd;font-size:clamp(10px,2.6vw,13px);margin:2px 0}
-.info{background:#1c1c1c;border:1px solid #333;border-radius:10px;padding:8px 12px;font-size:14px;line-height:1.8;margin:6px 0}
-</style>""", unsafe_allow_html=True)
-st.title("🔮 八字排盤")
-
-c1, c2 = st.columns(2)
-date = c1.date_input("出生日期", datetime.date(1990, 1, 1),
-                     min_value=datetime.date(1900, 1, 1), max_value=datetime.date(2100, 12, 31))
-time = c2.time_input("出生時間(當地時間)", datetime.time(12, 0))
-gender = st.radio("性別", ["男", "女"], horizontal=True)
-late_zi = st.checkbox("晚子時(23點後)日柱算翌日", value=False)
 
 def now_dt():
     return datetime.datetime.now().replace(second=0, microsecond=0)
 
-if st.button("排八字", type="primary", use_container_width=True):
-    st.session_state.calc = True
-    st.session_state.cursor = now_dt()
-    st.session_state.hoff = 0
+
+st.set_page_config(page_title="八字排盤", page_icon="🔮", layout="centered")
+st.markdown("""<style>
+.block-container{padding:1.2rem .5rem 3rem !important;max-width:720px}
+h1{font-size:1.5rem !important}
+div[data-testid="stHorizontalBlock"]{flex-wrap:nowrap !important;gap:4px !important}
+div[data-testid="stColumn"]{min-width:0 !important;flex:1 1 0 !important}
+div[data-testid="stColumn"] button{padding:0 !important;min-height:34px;margin-bottom:3px;width:100%}
+div[data-testid="stColumn"] button p{font-size:18px;line-height:1}
+.row{display:flex;gap:4px;padding:4px 0}
+.c{flex:1 1 0;min-width:0;background:#1c1c1c;border:1px solid #333;border-radius:10px;text-align:center;padding:6px 0}
+.c.first{border-left:2px dashed #999}
+.l{color:#bbb;font-size:clamp(10px,3vw,14px)}
+.g{font-size:clamp(20px,7.5vw,38px);font-weight:700;line-height:1.25}
+.r{color:#ddd;font-size:clamp(9px,2.6vw,13px);margin:1px 0}
+.info{background:#1c1c1c;border:1px solid #333;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.7;margin:4px 0;color:#eee}
+.info b{color:#fff}
+.vt{overflow-x:auto;margin:6px 0}
+.vt table{border-collapse:collapse;width:100%}
+.vt th,.vt td{border:1px solid #666;text-align:center;padding:5px 6px;white-space:nowrap;font-size:13px}
+.vt th{background:#262626;color:#eee;font-weight:600}
+</style>""", unsafe_allow_html=True)
+
+st.title("🔮 八字排盤")
+
+with st.expander("出生資料", expanded=not st.session_state.get("calc")):
+    c1, c2 = st.columns(2)
+    date = c1.date_input("出生日期", datetime.date(1990, 1, 1),
+                         min_value=datetime.date(1900, 1, 1), max_value=datetime.date(2100, 12, 31))
+    time = c2.time_input("出生時間(當地時間)", datetime.time(12, 0))
+    gender = st.radio("性別", ["男", "女"], horizontal=True)
+    late_zi = st.checkbox("晚子時(23點後)日柱算翌日", value=False)
+    if st.button("排八字", type="primary", use_container_width=True):
+        st.session_state.calc = True
+        st.session_state.cursor = now_dt()
+        st.session_state.hoff = 0
 
 if st.session_state.get("calc"):
     solar = Solar.fromYmdHms(date.year, date.month, date.day, time.hour, time.minute, 0)
@@ -154,8 +174,8 @@ if st.session_state.get("calc"):
     for col, slot in zip(st.columns(9), slots):
         if slot:
             name, kind = slot
-            col.button(f"{name}−", key=f"{kind}-", on_click=move, args=(kind, -1), use_container_width=True)
-            col.button(f"{name}＋", key=f"{kind}+", on_click=move, args=(kind, 1), use_container_width=True)
+            col.button("−", key=f"{kind}-", on_click=move, args=(kind, -1), use_container_width=True)
+            col.button("＋", key=f"{kind}+", on_click=move, args=(kind, 1), use_container_width=True)
 
     gi, zi = GAN.index(ec.getTimeGan()), ZHI.index(ec.getTimeZhi())
     off = st.session_state.hoff
@@ -174,33 +194,24 @@ if st.session_state.get("calc"):
     for s in shensha(ec) or ["(此簡化表中沒有命中項目)"]:
         st.markdown("- " + s)
     st.write(f"{yun.getStartYear()} 年起運,{'順行' if yun.isForward() else '逆行'}")
+
     dg = ec.getDayGan()
 
     def vtable(items):
         th = "".join(f'<th>{h}</th>' for h, _ in items)
-        def cells(idx):
-            out = ""
-            for _, gz in items:
-                out += f'<td>{gz[idx] if gz else ""}</td>'
-            return out
+
         def colored(idx, mapping):
             out = ""
             for _, gz in items:
                 ch = gz[idx]
                 out += f'<td style="color:{COLOR[mapping[ch]]};font-weight:700;font-size:18px">{ch}</td>'
             return out
+
         shi = "".join(f'<td>{LunarUtil.SHI_SHEN.get(dg + gz[0], "")}</td>' for _, gz in items)
         return (f'<div class="vt"><table><tr>{th}</tr>'
                 f'<tr>{colored(0, LunarUtil.WU_XING_GAN)}</tr>'
                 f'<tr>{colored(1, LunarUtil.WU_XING_ZHI)}</tr>'
                 f'<tr>{shi}</tr></table></div>')
-
-    st.markdown("""<style>
-    .vt{overflow-x:auto;margin:6px 0}
-    .vt table{border-collapse:collapse;width:100%}
-    .vt th,.vt td{border:1px solid #444;text-align:center;padding:6px 8px;white-space:nowrap;font-size:14px}
-    .vt th{background:#262626;color:#ddd;font-weight:600}
-    </style>""", unsafe_allow_html=True)
 
     st.subheader("大運總表")
     st.markdown(vtable([
