@@ -174,26 +174,47 @@ if st.session_state.get("calc"):
     for s in shensha(ec) or ["(此簡化表中沒有命中項目)"]:
         st.markdown("- " + s)
     st.write(f"{yun.getStartYear()} 年起運,{'順行' if yun.isForward() else '逆行'}")
-    dg = ec.getDayGan()
-    ss = lambda gz: LunarUtil.SHI_SHEN.get(dg + gz[0], "")
+       dg = ec.getDayGan()
+
+    def vtable(items):
+        th = "".join(f'<th>{h}</th>' for h, _ in items)
+        def cells(idx):
+            out = ""
+            for _, gz in items:
+                out += f'<td>{gz[idx] if gz else ""}</td>'
+            return out
+        def colored(idx, mapping):
+            out = ""
+            for _, gz in items:
+                ch = gz[idx]
+                out += f'<td style="color:{COLOR[mapping[ch]]};font-weight:700;font-size:18px">{ch}</td>'
+            return out
+        shi = "".join(f'<td>{LunarUtil.SHI_SHEN.get(dg + gz[0], "")}</td>' for _, gz in items)
+        return (f'<div class="vt"><table><tr>{th}</tr>'
+                f'<tr>{colored(0, LunarUtil.WU_XING_GAN)}</tr>'
+                f'<tr>{colored(1, LunarUtil.WU_XING_ZHI)}</tr>'
+                f'<tr>{shi}</tr></table></div>')
+
+    st.markdown("""<style>
+    .vt{overflow-x:auto;margin:6px 0}
+    .vt table{border-collapse:collapse;width:100%}
+    .vt th,.vt td{border:1px solid #444;text-align:center;padding:6px 8px;white-space:nowrap;font-size:14px}
+    .vt th{background:#262626;color:#ddd;font-weight:600}
+    </style>""", unsafe_allow_html=True)
 
     st.subheader("大運總表")
-    st.table({
-        "年份": [f"{d.getStartYear()}-{d.getEndYear()}" for d in dayuns],
-        "年齡": [f"{d.getStartAge()}-{d.getEndAge()}" for d in dayuns],
-        "干支": [d.getGanZhi() for d in dayuns],
-        "十神(天干)": [ss(d.getGanZhi()) for d in dayuns],
-    })
+    st.markdown(vtable([
+        (f"{d.getStartYear()}-{d.getEndYear()}<br><small>{d.getStartAge()}-{d.getEndAge()}歲</small>", d.getGanZhi())
+        for d in dayuns
+    ]), unsafe_allow_html=True)
 
     st.subheader("流年總表")
     this_year = datetime.date.today().year
     for d in dayuns:
         lns = d.getLiuNian()
-        label = f"{d.getGanZhi()}運　{d.getStartYear()}-{d.getEndYear()}({d.getStartAge()}-{d.getEndAge()}歲)"
+        label = f"{d.getGanZhi()}運　{d.getStartYear()}-{d.getEndYear()}"
         with st.expander(label, expanded=(d.getStartYear() <= this_year <= d.getEndYear())):
-            st.table({
-                "年份": [f"{ln.getYear()}{' ◀ 今年' if ln.getYear() == this_year else ''}" for ln in lns],
-                "年齡": [ln.getAge() for ln in lns],
-                "干支": [ln.getGanZhi() for ln in lns],
-                "十神(天干)": [ss(ln.getGanZhi()) for ln in lns],
-            })
+            st.markdown(vtable([
+                (f"{ln.getYear()}{'★' if ln.getYear() == this_year else ''}<br><small>{ln.getAge()}歲</small>", ln.getGanZhi())
+                for ln in lns
+            ]), unsafe_allow_html=True)
