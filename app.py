@@ -138,7 +138,7 @@ st.title("🔮 八字排盤")
 with st.expander("出生資料", expanded=not st.session_state.get("calc")):
     c1, c2 = st.columns(2)
     date = c1.date_input("出生日期", datetime.date(1990, 1, 1),
-                         min_value=datetime.date(1900, 1, 1), max_value=datetime.date(2100, 12, 31))
+                     min_value=datetime.date(1900, 1, 1), max_value=datetime.date(2100, 12, 31))
     time = c2.time_input("出生時間(當地時間)", datetime.time(12, 0))
     gender = st.radio("性別", ["男", "女"], horizontal=True)
     late_zi = st.checkbox("晚子時(23點後)日柱算翌日", value=False)
