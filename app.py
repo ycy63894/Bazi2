@@ -82,10 +82,16 @@ def pillars_text(dt):
     e = to_solar(dt).getLunar().getEightChar()
     return f"{e.getYear()}年 {e.getMonth()}月 {e.getDay()}日 {e.getTime()}時"
 
-def lichun(y):
-    s = Solar.fromYmdHms(y, 1, 20, 0, 0, 0).getLunar().getNextJie(False).getSolar()
+
+def jie_time(y, m, d):
+    s = Solar.fromYmdHms(y, m, d, 0, 0, 0).getLunar().getNextJie(False).getSolar()
     return datetime.datetime(s.getYear(), s.getMonth(), s.getDay(), s.getHour(), s.getMinute(), 0)
-         
+
+
+def lichun(y):
+    return jie_time(y, 1, 20)
+
+
 def now_dt():
     return datetime.datetime.now().replace(second=0, microsecond=0)
 
@@ -200,7 +206,7 @@ if st.session_state.get("calc"):
 
     dg = ec.getDayGan()
 
-    def vtable(items):
+    def vtable(items, extra=None):
         th = "".join(f'<th>{h}</th>' for h, _ in items)
 
         def colored(idx, mapping):
@@ -211,10 +217,13 @@ if st.session_state.get("calc"):
             return out
 
         shi = "".join(f'<td>{LunarUtil.SHI_SHEN.get(dg + gz[0], "")}</td>' for _, gz in items)
+        ext = "".join(
+            "<tr>" + "".join(f'<td><small>{c}</small></td>' for c in row) + "</tr>"
+            for row in (extra or []))
         return (f'<div class="vt"><table><tr>{th}</tr>'
                 f'<tr>{colored(0, LunarUtil.WU_XING_GAN)}</tr>'
                 f'<tr>{colored(1, LunarUtil.WU_XING_ZHI)}</tr>'
-                f'<tr>{shi}</tr></table></div>')
+                f'<tr>{shi}</tr>{ext}</table></div>')
 
     st.subheader("大運總表")
     st.markdown(vtable([
@@ -225,16 +234,18 @@ if st.session_state.get("calc"):
     st.subheader("流年總表")
     li_now = now.year if now >= lichun(now.year) else now.year - 1
     st.caption("流年以立春交節時刻換年,立春前仍屬上一年。★ 為現在所屬的流年。")
+    seasons = [("立春", 1, 20), ("立夏", 4, 20), ("立秋", 7, 20), ("立冬", 10, 20)]
     for d in dayuns:
         lns = d.getLiuNian()
         label = f"{d.getGanZhi()}運　{d.getStartYear()}-{d.getEndYear()}"
         with st.expander(label, expanded=(d.getStartYear() <= li_now <= d.getEndYear())):
-            items = []
-            for ln in lns:
-                y = ln.getYear()
-                lc = lichun(y)
-                head = (f"{y}{'★' if y == li_now else ''}"
-                        f"<br><small>{ln.getAge()}歲</small>"
-                        f"<br><small>立春 {lc.month}/{lc.day} {lc:%H:%M}</small>")
-                items.append((head, ln.getGanZhi()))
-            st.markdown(vtable(items), unsafe_allow_html=True)
+            items = [(f"{ln.getYear()}{'★' if ln.getYear() == li_now else ''}"
+                      f"<br><small>{ln.getAge()}歲</small>", ln.getGanZhi()) for ln in lns]
+            extra = []
+            for name, m, dd in seasons:
+                row = []
+                for ln in lns:
+                    t = jie_time(ln.getYear(), m, dd)
+                    row.append(f"{name}<br>{t.month}/{t.day} {t:%H:%M}")
+                extra.append(row)
+            st.markdown(vtable(items, extra), unsafe_allow_html=True)
