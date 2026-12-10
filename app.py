@@ -142,6 +142,12 @@ with st.expander("出生資料", expanded=not st.session_state.get("calc")):
     time = c2.time_input("出生時間(當地時間)", datetime.time(12, 0))
     gender = st.radio("性別", ["男", "女"], horizontal=True)
     late_zi = st.checkbox("晚子時(23點後)日柱算翌日", value=False)
+    dst = st.checkbox(
+        "出生時為夏令時間(排盤前減 1 小時)", value=False,
+        help="香港在 1941 至 1979 年間部分年份實施夏令時間。如果出生證明上的時間是當時的夏令鐘面時間,請勾選。")
+    st.caption("註:香港在 1941 至 1979 年間部分年份實施夏令時間。")
+    if 1941 <= date.year <= 1979 and not dst:
+        st.warning("出生年份在 1941 至 1979 年間,如出生時正值夏令時間,請勾選上面的選項。")
     if st.button("排八字", type="primary", use_container_width=True):
         st.session_state.calc = True
         st.session_state.cursor = now_dt()
