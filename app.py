@@ -82,7 +82,10 @@ def pillars_text(dt):
     e = to_solar(dt).getLunar().getEightChar()
     return f"{e.getYear()}年 {e.getMonth()}月 {e.getDay()}日 {e.getTime()}時"
 
-
+def lichun(y):
+    s = Solar.fromYmdHms(y, 1, 20, 0, 0, 0).getLunar().getNextJie(False).getSolar()
+    return datetime.datetime(s.getYear(), s.getMonth(), s.getDay(), s.getHour(), s.getMinute(), 0)
+         
 def now_dt():
     return datetime.datetime.now().replace(second=0, microsecond=0)
 
@@ -219,13 +222,19 @@ if st.session_state.get("calc"):
         for d in dayuns
     ]), unsafe_allow_html=True)
 
-    st.subheader("流年總表")
-    this_year = datetime.date.today().year
+        st.subheader("流年總表")
+    li_now = now.year if now >= lichun(now.year) else now.year - 1
+    st.caption("流年以立春交節時刻換年,立春前仍屬上一年。★ 為現在所屬的流年。")
     for d in dayuns:
         lns = d.getLiuNian()
         label = f"{d.getGanZhi()}運　{d.getStartYear()}-{d.getEndYear()}"
-        with st.expander(label, expanded=(d.getStartYear() <= this_year <= d.getEndYear())):
-            st.markdown(vtable([
-                (f"{ln.getYear()}{'★' if ln.getYear() == this_year else ''}<br><small>{ln.getAge()}歲</small>", ln.getGanZhi())
-                for ln in lns
-            ]), unsafe_allow_html=True)
+        with st.expander(label, expanded=(d.getStartYear() <= li_now <= d.getEndYear())):
+            items = []
+            for ln in lns:
+                y = ln.getYear()
+                lc = lichun(y)
+                head = (f"{y}{'★' if y == li_now else ''}"
+                        f"<br><small>{ln.getAge()}歲</small>"
+                        f"<br><small>立春 {lc.month}/{lc.day} {lc:%H:%M}</small>")
+                items.append((head, ln.getGanZhi()))
+            st.markdown(vtable(items), unsafe_allow_html=True)
