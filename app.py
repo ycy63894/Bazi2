@@ -154,7 +154,10 @@ with st.expander("出生資料", expanded=not st.session_state.get("calc")):
         st.session_state.hoff = 0
 
 if st.session_state.get("calc"):
-    solar = Solar.fromYmdHms(date.year, date.month, date.day, time.hour, time.minute, 0)
+    birth = datetime.datetime.combine(date, time)
+    if dst:
+        birth -= datetime.timedelta(hours=1)
+    solar = Solar.fromYmdHms(birth.year, birth.month, birth.day, birth.hour, birth.minute, 0)
     lunar = solar.getLunar()
     ec = lunar.getEightChar()
     ec.setSect(1 if late_zi else 2)
@@ -226,7 +229,7 @@ if st.session_state.get("calc"):
     st.markdown(srow, unsafe_allow_html=True)
     st.caption(f"{ly} 年四個季首節氣的交節時間,及該節起始的月柱干支")
 
-    st.caption(f"出生:公曆 {solar.toYmdHms()}　農曆 {lunar.toString()}　"
+    st.caption(f"出生:公曆 {solar.toYmdHms()}{'(已扣夏令 1 小時)' if dst else ''}　農曆 {lunar.toString()}　"
                f"大運 {dy.getStartAge()}-{dy.getEndAge()} 歲")
 
     st.subheader("神煞")
