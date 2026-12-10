@@ -222,7 +222,7 @@ if st.session_state.get("calc"):
         for d in dayuns
     ]), unsafe_allow_html=True)
 
-        st.subheader("流年總表")
+    st.subheader("流年總表")
     li_now = now.year if now >= lichun(now.year) else now.year - 1
     st.caption("流年以立春交節時刻換年,立春前仍屬上一年。★ 為現在所屬的流年。")
     for d in dayuns:
